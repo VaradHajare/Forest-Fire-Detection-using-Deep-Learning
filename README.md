@@ -49,19 +49,19 @@ Models were trained and evaluated on the test set:
 4.  **ResNet18 (fine-tuned)**: The frozen model above, then a stage-2 pass that unfreezes the last residual block and trains it at a low learning rate. (Accuracy: 98.60%)
 5.  **MobileNetV2 (frozen)**: A lightweight ImageNet-pretrained backbone used as a frozen feature extractor. (Accuracy: 98.95%)
 
-Transfer learning reduced both false negatives and false positives. Stage-2 fine-tuning was worthwhile: it lifted ResNet18 from 97.2% to 98.6% and — more importantly for this task — raised its fire recall from 95.8% to 98.6% (fewer missed fires), giving it the best ROC-AUC of any model (0.9997). The Improved CNN also showed that architectural depth and regularization can substantially boost from-scratch performance on a small dataset.
+Transfer learning reduced both false negatives and false positives. Stage-2 fine-tuning was worthwhile: it lifted ResNet18 from 97.2% to 98.6% and, more importantly for this task, raised its fire recall from 95.8% to 98.6% (fewer missed fires), giving it the best ROC-AUC of any model (0.9997). The Improved CNN also showed that architectural depth and regularization can substantially boost from-scratch performance on a small dataset.
 
-**A note on comparing these numbers:** the test set has only 286 images, so a 1–2 point accuracy gap is roughly 3–5 images — within sampling noise. The 95% confidence intervals of the three transfer-learning models (MobileNetV2 `[0.970, 0.996]`, fine-tuned ResNet18 `[0.965, 0.995]`, frozen ResNet18 `[0.946, 0.986]`) overlap substantially, so they are **not** statistically distinguishable on this test set. The robust conclusions are that transfer learning clearly beats the from-scratch CNNs, and that fine-tuning measurably improves fire recall — not that any one backbone is definitively best.
+**A note on comparing these numbers:** the test set has only 286 images, so a 1 to 2 point accuracy gap is roughly 3 to 5 images, which is within sampling noise. The 95% confidence intervals of the three transfer-learning models (MobileNetV2 `[0.970, 0.996]`, fine-tuned ResNet18 `[0.965, 0.995]`, frozen ResNet18 `[0.946, 0.986]`) overlap substantially, so they are **not** statistically distinguishable on this test set. The robust conclusions are that transfer learning clearly beats the from-scratch CNNs, and that fine-tuning measurably improves fire recall, not that any one backbone is definitively best.
 
 ### Performance Comparison
-![Model Comparison](results/model_comparison.png?v=2)
+![Model Comparison](results/model_comparison.png?v=3)
 
 ### Best Model: MobileNetV2
 ![MobileNetV2 Confusion Matrix](results/mobilenetv2_frozen_confusion_matrix.png)
 
 ### Robustness on hard cases
 
-Accuracy on the random test split is easy to inflate — the real question is how the
+Accuracy on the random test split is easy to inflate. The real question is how the
 model handles the cases that actually fool fire detectors: red foliage and twilight
 skies read as fire, or flames the model looks straight past. Rather than source new
 images, `src/mine_hard_cases.py` runs all four checkpoints over the splits and
@@ -74,7 +74,7 @@ python src/hard_eval.py --model mobilenetv2 --checkpoint models/mobilenetv2_froz
 ```
 
 On the mined hard cases, **MobileNetV2 drops from ~99% to 86%**, and its most
-confident mistakes are exactly the predicted failure modes — red autumn foliage
+confident mistakes are exactly the predicted failure modes: red autumn foliage
 called fire at 0.96, and a real fire missed because its attention landed on the tree
 trunks instead of the flames:
 
