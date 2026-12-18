@@ -10,8 +10,8 @@ Classification Report: mobilenetv2_frozen
    macro avg       0.99      0.99      0.99       286
 weighted avg       0.99      0.99      0.99       286
 
-Accuracy: 0.9895 (95% CI: 0.9696-0.9964, n=286)
-ROC-AUC: 0.9978
+Accuracy: 0.9860 (95% CI: 0.9646-0.9945, n=286)
+ROC-AUC: 0.9979
 
 Note: For fire detection, recall on the 'fire' class is
 especially important. A missed fire (false negative) is

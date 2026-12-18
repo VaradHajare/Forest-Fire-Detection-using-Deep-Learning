@@ -22,6 +22,7 @@ data/hard_cases/*
 # Model checkpoints (large binary files)
 models/*.pth
 models/*.pt
+models/.cache/
 
 # IDE
 .vscode/

@@ -10,8 +10,8 @@ Classification Report: resnet18_finetuned
    macro avg       0.99      0.99      0.99       286
 weighted avg       0.99      0.99      0.99       286
 
-Accuracy: 0.9860 (95% CI: 0.9646-0.9945, n=286)
-ROC-AUC: 0.9997
+Accuracy: 0.9930 (95% CI: 0.9749-0.9981, n=286)
+ROC-AUC: 0.9999
 
 Note: For fire detection, recall on the 'fire' class is
 especially important. A missed fire (false negative) is

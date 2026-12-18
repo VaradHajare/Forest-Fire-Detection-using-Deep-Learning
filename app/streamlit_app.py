@@ -36,6 +36,7 @@ st.set_page_config(
 
 MODELS_DIR = ROOT / "models"
 RESULTS_DIR = ROOT / "results"
+HF_MODEL_REPO = "VaradHajare/forest-fire-detection-models"
 
 # Restrained two-accent system: fire = warm red-orange, safe = green.
 FIRE = "#e8590c"
@@ -107,11 +108,23 @@ def get_device():
     return torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 
-def find_checkpoint(ckpt_stem: str):
-    if not MODELS_DIR.exists():
+@st.cache_resource(show_spinner="Downloading model checkpoint...")
+def download_checkpoint(ckpt_stem: str):
+    """Fetch a checkpoint from the Hugging Face Hub; None if unavailable."""
+    try:
+        from huggingface_hub import hf_hub_download
+        return hf_hub_download(HF_MODEL_REPO, f"{ckpt_stem}_best.pth", local_dir=MODELS_DIR)
+    except Exception:
         return None
-    matches = [p for p in sorted(MODELS_DIR.glob("*.pth")) if ckpt_stem in p.name.lower()]
-    return str(matches[0]) if matches else None
+
+
+def find_checkpoint(ckpt_stem: str):
+    if MODELS_DIR.exists():
+        matches = [p for p in sorted(MODELS_DIR.glob("*.pth")) if ckpt_stem in p.name.lower()]
+        if matches:
+            return str(matches[0])
+    # Checkpoints are not in git; fall back to the hosted copies (used on Streamlit Cloud).
+    return download_checkpoint(ckpt_stem)
 
 
 # ---------------------------------------------------------------------------
