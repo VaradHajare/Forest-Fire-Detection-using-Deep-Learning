@@ -39,6 +39,23 @@ from dataset import get_dataloaders, IMAGENET_MEAN, IMAGENET_STD
 from model import get_transfer_model, BaselineCNN, ImprovedCNN
 
 
+def wilson_interval(correct, total, z=1.96):
+    """
+    95% Wilson score interval for a binomial proportion (accuracy).
+
+    With only 286 test images, a raw accuracy of 97.2% vs 99.0% differs by
+    ~5 images, which is well within sampling noise. Reporting the interval
+    keeps us honest about how precisely these numbers can actually be compared.
+    """
+    if total == 0:
+        return (0.0, 0.0)
+    p = correct / total
+    denom = 1 + z ** 2 / total
+    center = (p + z ** 2 / (2 * total)) / denom
+    margin = z * ((p * (1 - p) / total + z ** 2 / (4 * total ** 2)) ** 0.5) / denom
+    return (center - margin, center + margin)
+
+
 def evaluate_model(model, test_loader, device):
     """
     Runs inference on the test set and collects predictions.
@@ -107,17 +124,26 @@ def generate_classification_report(y_true, y_pred, y_prob, class_names, save_dir
         y_true, y_pred, average=None
     )
 
-    # ROC-AUC (use probability of the positive class).
-    # For binary classification, we use the probability of the fire class.
+    # ROC-AUC with "fire" as the positive class.
+    # ImageFolder labels alphabetically (fire=0, nofire=1). roc_auc_score treats the
+    # larger label as positive by default, so scoring P(fire) against raw y_true would
+    # invert the metric (that is how the AUC ended up near 0.00). Binarize explicitly.
     fire_idx = class_names.index("fire") if "fire" in class_names else 0
+    y_fire = (y_true == fire_idx).astype(int)
     try:
-        auc = roc_auc_score(y_true, y_prob[:, fire_idx], multi_class="ovr")
+        auc = roc_auc_score(y_fire, y_prob[:, fire_idx])
     except ValueError:
-        auc = 0.0
+        auc = float("nan")
+
+    n_total = int(len(y_true))
+    n_correct = int((y_true == y_pred).sum())
+    acc_low, acc_high = wilson_interval(n_correct, n_total)
 
     metrics = {
         "model_name": model_name,
         "accuracy": float(accuracy),
+        "accuracy_ci95": [float(acc_low), float(acc_high)],
+        "n_test": n_total,
         "roc_auc": float(auc),
         "per_class": {},
     }
@@ -142,7 +168,8 @@ def generate_classification_report(y_true, y_pred, y_prob, class_names, save_dir
         f.write(f"Classification Report: {model_name}\n")
         f.write("=" * 60 + "\n\n")
         f.write(report)
-        f.write(f"\nROC-AUC: {auc:.4f}\n")
+        f.write(f"\nAccuracy: {accuracy:.4f} (95% CI: {acc_low:.4f}-{acc_high:.4f}, n={n_total})\n")
+        f.write(f"ROC-AUC: {auc:.4f}\n")
         f.write(f"\nNote: For fire detection, recall on the 'fire' class is\n")
         f.write(f"especially important. A missed fire (false negative) is\n")
         f.write(f"far more costly than a false alarm (false positive).\n")
@@ -190,9 +217,10 @@ def plot_roc_curve(y_true, y_prob, class_names, save_path="results/roc_curve.png
     - AUC = 0.5: random guessing
     """
     fire_idx = class_names.index("fire") if "fire" in class_names else 0
+    y_fire = (y_true == fire_idx).astype(int)
 
-    fpr, tpr, thresholds = roc_curve(y_true, y_prob[:, fire_idx], pos_label=fire_idx)
-    auc = roc_auc_score(y_true, y_prob[:, fire_idx])
+    fpr, tpr, thresholds = roc_curve(y_fire, y_prob[:, fire_idx])
+    auc = roc_auc_score(y_fire, y_prob[:, fire_idx])
 
     fig, ax = plt.subplots(figsize=(8, 6))
     ax.plot(fpr, tpr, "b-", linewidth=2, label=f"ROC Curve (AUC = {auc:.4f})")
@@ -315,9 +343,9 @@ def compare_models(results_dir="results", save_path="results/model_comparison.pn
     print("\n" + "=" * 80)
     print("MODEL COMPARISON")
     print("=" * 80)
-    header = f"{'Model':<25} {'Accuracy':<10} {'AUC':<10} {'Fire Recall':<12} {'Fire F1':<10}"
+    header = f"{'Model':<25} {'Accuracy':<10} {'95% CI':<18} {'AUC':<10} {'Fire Recall':<12} {'Fire F1':<10}"
     print(header)
-    print("-" * 80)
+    print("-" * 95)
 
     model_names = []
     accuracies = []
@@ -327,7 +355,9 @@ def compare_models(results_dir="results", save_path="results/model_comparison.pn
     for m in all_metrics:
         fire_recall = m["per_class"].get("fire", {}).get("recall", 0)
         fire_f1 = m["per_class"].get("fire", {}).get("f1", 0)
-        print(f"{m['model_name']:<25} {m['accuracy']:<10.4f} {m['roc_auc']:<10.4f} {fire_recall:<12.4f} {fire_f1:<10.4f}")
+        ci = m.get("accuracy_ci95")
+        ci_str = f"[{ci[0]:.3f}, {ci[1]:.3f}]" if ci else "n/a"
+        print(f"{m['model_name']:<25} {m['accuracy']:<10.4f} {ci_str:<18} {m['roc_auc']:<10.4f} {fire_recall:<12.4f} {fire_f1:<10.4f}")
 
         model_names.append(m["model_name"])
         accuracies.append(m["accuracy"])

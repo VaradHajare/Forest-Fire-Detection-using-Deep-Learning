@@ -1,7 +1,12 @@
 {
   "model_name": "mobilenetv2_frozen",
   "accuracy": 0.9895104895104895,
-  "roc_auc": 0.0022494987529952555,
+  "accuracy_ci95": [
+    0.969618507656475,
+    0.9964263941105591
+  ],
+  "n_test": 286,
+  "roc_auc": 0.9977505012470048,
   "per_class": {
     "fire": {
       "precision": 0.9861111111111112,

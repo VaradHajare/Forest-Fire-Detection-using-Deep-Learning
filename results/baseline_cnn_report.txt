@@ -10,7 +10,8 @@ Classification Report: baseline_cnn
    macro avg       0.95      0.95      0.95       286
 weighted avg       0.95      0.95      0.95       286
 
-ROC-AUC: 0.0122
+Accuracy: 0.9476 (95% CI: 0.9153-0.9680, n=286)
+ROC-AUC: 0.9878
 
 Note: For fire detection, recall on the 'fire' class is
 especially important. A missed fire (false negative) is

@@ -12,7 +12,7 @@ The goal of this repository is to demonstrate an end-to-end computer vision work
 
 ## Key Features & Skills Demonstrated
 *   **Custom CNN Architecture Design**: Built models entirely from scratch to establish baselines.
-*   **Transfer Learning**: Fine-tuned ResNet18 and MobileNetV2 for near-perfect accuracy on small datasets.
+*   **Transfer Learning**: Used ImageNet-pretrained ResNet18 and MobileNetV2 as frozen feature extractors for near-perfect accuracy on a small dataset.
 *   **Data Augmentation**: Used random rotations, cropping, and color jittering to prevent overfitting.
 *   **Model Interpretability**: Implemented Grad-CAM and EigenCAM to visually explain model predictions.
 *   **Interactive UI**: Deployed the model into a real-time Streamlit web application.
@@ -45,10 +45,12 @@ Four models were trained and evaluated on the test set:
 
 1.  **Baseline CNN**: A simple 3-block convolutional network trained from scratch. (Accuracy: 94.76%)
 2.  **Improved CNN**: A deeper 5-block convolutional network with Batch Normalization, trained from scratch. (Accuracy: 95.80%)
-3.  **ResNet18**: A pre-trained model fine-tuned using transfer learning. (Accuracy: 97.20%)
-4.  **MobileNetV2**: A lightweight pre-trained model fine-tuned using transfer learning. (Accuracy: 98.95%)
+3.  **ResNet18**: ImageNet-pretrained backbone used as a frozen feature extractor (only the classification head was trained). (Accuracy: 97.20%)
+4.  **MobileNetV2**: A lightweight ImageNet-pretrained backbone, likewise used as a frozen feature extractor. (Accuracy: 98.95%)
 
-Transfer learning significantly reduced false negatives and false positives, with MobileNetV2 achieving the best overall performance. However, the Improved CNN demonstrated that architectural depth and regularization can substantially boost performance even when training entirely from scratch on a small dataset.
+Transfer learning reduced both false negatives and false positives, with MobileNetV2 achieving the highest accuracy. The Improved CNN also showed that architectural depth and regularization can substantially boost performance even when training entirely from scratch on a small dataset.
+
+**A note on comparing these numbers:** the test set has only 286 images, so a 1–2 point accuracy gap is roughly 3–5 images — within sampling noise. The 95% confidence intervals (MobileNetV2 `[0.970, 0.996]`, ResNet18 `[0.946, 0.986]`) overlap substantially, meaning the two transfer-learning models are **not** statistically distinguishable on this test set. The meaningful, robust conclusion is that transfer learning clearly beats the from-scratch CNNs — not that any one backbone is definitively best.
 
 ### Performance Comparison
 ![Model Comparison](results/model_comparison.png?v=2)

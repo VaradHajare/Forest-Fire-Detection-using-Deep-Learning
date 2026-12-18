@@ -70,7 +70,7 @@ def main():
     st.title("\U0001f525 Forest Fire Detection")
     st.markdown(
         "Upload a forest or landscape image to detect whether it contains fire. "
-        "Powered by a ResNet18 model fine-tuned on the DeepFire dataset."
+        "Powered by ImageNet-pretrained CNNs (transfer learning) on the DeepFire dataset."
     )
 
     # Sidebar configuration
@@ -91,8 +91,8 @@ def main():
     )
 
     BLURBS = {
-        "mobilenetv2": "Lightweight, highly efficient pre-trained architecture with SOTA accuracy.",
-        "resnet18": "Deep pre-trained architecture fine-tuned for high accuracy.",
+        "mobilenetv2": "Lightweight pretrained backbone used as a frozen feature extractor.",
+        "resnet18": "Deep pretrained backbone used as a frozen feature extractor.",
         "improved": "Deeper 5-block CNN with batch normalization, trained entirely from scratch.",
         "baseline": "Simple 3-block CNN trained entirely from scratch."
     }
@@ -220,7 +220,7 @@ def main():
     # Footer
     st.markdown("---")
     st.markdown(
-        "*Uses ResNet18 transfer learning on the "
+        "*Transfer learning on the "
         "[DeepFire dataset](https://www.kaggle.com/datasets/alik05/forest-fire-dataset).*"
     )
 
