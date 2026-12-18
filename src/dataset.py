@@ -17,48 +17,36 @@ from torch.utils.data import DataLoader
 from torchvision import datasets, transforms
 
 
-# ImageNet normalization stats - required when using pretrained models.
-# These are the mean and std of the RGB channels across the ImageNet dataset.
-# Pretrained models expect inputs normalized this way because that is how they were trained.
+# ImageNet channel stats. Pretrained backbones expect inputs normalized this way,
+# so we apply the same normalization to the from-scratch models for consistency.
 IMAGENET_MEAN = [0.485, 0.456, 0.406]
 IMAGENET_STD = [0.229, 0.224, 0.225]
 
 
 def get_transforms(mode="train", image_size=224):
     """
-    Returns image transformation pipeline for the given mode.
-
-    Why different transforms for train vs val/test?
-    - Training: We apply random augmentations (flips, rotations, color changes) to
-      artificially increase dataset diversity. This helps the model generalize better
-      and reduces overfitting, especially important with only ~1900 images.
-    - Validation/Test: We apply only deterministic transforms (resize + center crop)
-      so that evaluation results are reproducible and reflect true model performance.
+    Transform pipeline for the given mode. Training gets random augmentation to
+    fight overfitting on the ~1900-image dataset; val/test are deterministic
+    (resize + center crop) for reproducible evaluation.
 
     Args:
         mode: One of "train", "val", or "test"
-        image_size: Target image size (224 is standard for ImageNet-pretrained models)
+        image_size: Target image size (224 for ImageNet-pretrained backbones)
 
     Returns:
         torchvision.transforms.Compose pipeline
     """
     if mode == "train":
         return transforms.Compose([
-            # Resize to slightly larger than target, then randomly crop.
-            # This forces the model to learn fire at different scales and positions.
             transforms.Resize(256),
             transforms.RandomResizedCrop(image_size, scale=(0.8, 1.0)),
 
-            # Random horizontal flip: fire can appear on either side.
-            # We skip vertical flip because fire does not appear upside down naturally.
+            # Horizontal flip only: fire can appear on either side, but never upside down.
             transforms.RandomHorizontalFlip(p=0.5),
-
-            # Small rotation to handle varied camera angles
             transforms.RandomRotation(15),
 
-            # Color jitter is critical for fire detection because lighting varies hugely
-            # (daylight, dusk, night, smoke-filtered light). But we keep hue shift small
-            # because fire's red/orange color is an important signal we do not want to destroy.
+            # Jitter brightness/contrast/saturation hard (lighting varies from daylight
+            # to dusk to smoke-filtered), but keep hue small — fire's red/orange is signal.
             transforms.ColorJitter(
                 brightness=0.3,
                 contrast=0.3,
@@ -67,10 +55,6 @@ def get_transforms(mode="train", image_size=224):
             ),
 
             transforms.ToTensor(),
-
-            # Normalize using ImageNet statistics.
-            # This is mandatory when using pretrained ImageNet models because the model
-            # expects inputs in this range (that is what it saw during pretraining).
             transforms.Normalize(mean=IMAGENET_MEAN, std=IMAGENET_STD),
         ])
     else:
@@ -84,16 +68,11 @@ def get_transforms(mode="train", image_size=224):
 
 def create_data_splits(raw_dir, output_dir, train_ratio=0.70, val_ratio=0.15, seed=42):
     """
-    Splits the DeepFire dataset into train/val/test sets with stratification.
+    Re-splits the DeepFire dataset into stratified 70/15/15 train/val/test sets.
 
-    The DeepFire dataset comes with an 80/20 Training/Testing split but no validation set.
-    We need a validation set for:
-    - Monitoring for overfitting during training (comparing train vs val loss)
-    - Early stopping (halt training when val loss stops improving)
-    - Hyperparameter tuning without contaminating the test set
-
-    We re-split ALL images into 70/15/15 train/val/test with stratification
-    (equal class proportions in each split).
+    DeepFire ships an 80/20 Training/Testing split with no validation set, so we
+    pool all images and re-split — we need a held-out val set for early stopping
+    and to keep the test set clean. Stratification preserves the class balance.
 
     Args:
         raw_dir: Path to the raw DeepFire dataset (contains Training/ and Testing/ dirs)
@@ -192,9 +171,9 @@ def get_dataloaders(data_dir, batch_size=32, num_workers=2, image_size=224):
     """
     Creates DataLoaders for train, val, and test splits.
 
-    Uses torchvision.datasets.ImageFolder which automatically:
-    - Assigns integer labels based on alphabetical folder order (fire=0, nofire=1)
-    - Loads images as PIL Images
+    ImageFolder assigns integer labels by alphabetical folder order, so
+    fire=0, nofire=1. Keep this in mind anywhere the positive class matters
+    (e.g. ROC-AUC in evaluate.py).
 
     Args:
         data_dir: Root directory containing train/, val/, test/ subdirectories
@@ -223,21 +202,18 @@ def get_dataloaders(data_dir, batch_size=32, num_workers=2, image_size=224):
         transform=get_transforms("test", image_size)
     )
 
-    # ImageFolder assigns labels alphabetically: fire=0, nofire=1
     class_names = train_dataset.classes
     print(f"Classes: {class_names}")
     print(f"Class to index mapping: {train_dataset.class_to_idx}")
     print(f"Dataset sizes - Train: {len(train_dataset)}, Val: {len(val_dataset)}, Test: {len(test_dataset)}")
 
-    # Create DataLoaders
-    # shuffle=True for training to randomize batch composition each epoch
-    # shuffle=False for val/test for reproducible evaluation
+    # shuffle train only; keep val/test order fixed for reproducible evaluation.
     train_loader = DataLoader(
         train_dataset,
         batch_size=batch_size,
         shuffle=True,
         num_workers=num_workers,
-        pin_memory=True  # Speeds up CPU-to-GPU transfer
+        pin_memory=True
     )
 
     val_loader = DataLoader(

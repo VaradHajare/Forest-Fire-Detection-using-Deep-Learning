@@ -181,11 +181,8 @@ def plot_confusion_matrix(y_true, y_pred, class_names, save_path="results/confus
     """
     Creates and saves a confusion matrix heatmap.
 
-    The confusion matrix shows:
-    - True Positives (correctly predicted fire)
-    - True Negatives (correctly predicted no-fire)
-    - False Positives (predicted fire, actually no-fire) = false alarm
-    - False Negatives (predicted no-fire, actually fire) = MISSED FIRE (dangerous!)
+    The bottom-left cell (predicted no-fire, actually fire) is the costly one:
+    a missed fire is far worse than a false alarm.
     """
     cm = confusion_matrix(y_true, y_pred)
 
@@ -208,14 +205,7 @@ def plot_confusion_matrix(y_true, y_pred, class_names, save_path="results/confus
 
 
 def plot_roc_curve(y_true, y_prob, class_names, save_path="results/roc_curve.png", title="ROC Curve"):
-    """
-    Plots the ROC (Receiver Operating Characteristic) curve.
-
-    The ROC curve plots True Positive Rate vs False Positive Rate at various
-    classification thresholds. AUC (Area Under Curve) summarizes performance:
-    - AUC = 1.0: perfect classifier
-    - AUC = 0.5: random guessing
-    """
+    """Plots the ROC curve for the fire class (positive) with its AUC."""
     fire_idx = class_names.index("fire") if "fire" in class_names else 0
     y_fire = (y_true == fire_idx).astype(int)
 

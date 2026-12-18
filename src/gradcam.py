@@ -1,20 +1,7 @@
 """
-Grad-CAM visualization for the Forest Fire Detection project.
-
-Grad-CAM (Gradient-weighted Class Activation Mapping) shows which regions
-of an image the model focuses on when making its prediction. This is valuable for:
-1. Debugging: Verify the model looks at fire/smoke regions, not background artifacts
-2. Trust: Show that predictions are based on meaningful visual evidence
-3. Portfolio storytelling: "The model attends to flame regions, not irrelevant background"
-
-How Grad-CAM works (simplified):
-1. Pass an image through the model up to a target convolutional layer
-2. Compute the gradient of the predicted class score with respect to that layer's output
-3. Average the gradients across spatial dimensions to get "importance weights"
-4. Multiply each feature map by its importance weight and sum them
-5. Apply ReLU (keep only positive influences) and overlay on the original image
-
-We use the pytorch-grad-cam library which handles all of this cleanly.
+Grad-CAM / EigenCAM heatmaps: which image regions drove a prediction. We use
+these to confirm the model attends to fire and smoke rather than background
+artifacts. Built on the pytorch-grad-cam library.
 """
 
 import sys
@@ -39,14 +26,7 @@ from predict import load_model, CLASS_NAMES
 
 
 def get_target_layer(model, model_name="resnet18"):
-    """
-    Returns the appropriate target layer for Grad-CAM.
-
-    For Grad-CAM, we typically target the last convolutional layer because:
-    - It has the richest semantic information (objects, patterns)
-    - It retains enough spatial resolution to produce meaningful heatmaps
-    - Earlier layers would show low-level features (edges, textures) instead
-    """
+    """Returns the last conv layer to target for Grad-CAM, per architecture."""
     if model_name == "resnet18":
         return [model.layer4]
     elif model_name == "mobilenetv2":

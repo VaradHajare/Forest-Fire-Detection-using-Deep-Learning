@@ -1,23 +1,10 @@
 """
-Training loop for the Forest Fire Detection project.
+Training loop: per-epoch train/validate, ReduceLROnPlateau scheduling, early
+stopping, best-checkpoint saving, and JSON history logging.
 
-Implements the full training pipeline including:
-- Per-epoch training and validation
-- Learning rate scheduling
-- Early stopping to prevent overfitting
-- Model checkpointing (saving the best model)
-- Training history logging to JSON
-
-Training Strategy:
-    We use a two-stage approach for transfer learning:
-
-    Stage 1 (Head-only): Freeze the pretrained backbone, train only the new
-    classification head. Uses a higher learning rate (1e-3) since the head
-    is randomly initialized.
-
-    Stage 2 (Fine-tuning): Unfreeze the last backbone layer (layer4 for ResNet18),
-    train end-to-end with a lower learning rate (1e-4) for the backbone to avoid
-    destroying pretrained features, and a moderate rate (1e-3) for the head.
+Transfer learning runs in two stages: (1) freeze the backbone and train only the
+new head at lr=1e-3; (2) optionally unfreeze the last block and continue at a
+lower backbone lr (1e-4) than the head (1e-3) so pretrained features survive.
 """
 
 import os
@@ -56,7 +43,7 @@ def train_one_epoch(model, loader, criterion, optimizer, device):
     Returns:
         tuple of (average_loss, accuracy) for this epoch
     """
-    model.train()  # Set model to training mode (enables dropout, batch norm updates)
+    model.train()
 
     running_loss = 0.0
     correct = 0
@@ -65,18 +52,15 @@ def train_one_epoch(model, loader, criterion, optimizer, device):
     for images, labels in tqdm(loader, desc="Training", leave=False):
         images, labels = images.to(device), labels.to(device)
 
-        # Forward pass
         outputs = model(images)
         loss = criterion(outputs, labels)
 
-        # Backward pass and optimization
-        optimizer.zero_grad()  # Clear gradients from previous step
-        loss.backward()        # Compute gradients
-        optimizer.step()       # Update weights
+        optimizer.zero_grad()
+        loss.backward()
+        optimizer.step()
 
-        # Track metrics
         running_loss += loss.item() * images.size(0)
-        _, predicted = torch.max(outputs, 1)  # Get class with highest score
+        _, predicted = torch.max(outputs, 1)
         total += labels.size(0)
         correct += (predicted == labels).sum().item()
 
@@ -98,13 +82,13 @@ def validate(model, loader, criterion, device):
     Returns:
         tuple of (average_loss, accuracy)
     """
-    model.eval()  # Set to evaluation mode (disables dropout, uses running batch norm stats)
+    model.eval()
 
     running_loss = 0.0
     correct = 0
     total = 0
 
-    with torch.no_grad():  # Disable gradient computation for efficiency
+    with torch.no_grad():
         for images, labels in tqdm(loader, desc="Validating", leave=False):
             images, labels = images.to(device), labels.to(device)
 
@@ -122,15 +106,7 @@ def validate(model, loader, criterion, device):
 
 
 class EarlyStopping:
-    """
-    Stops training when validation loss stops improving.
-
-    Why early stopping?
-    With a small dataset, the model can easily memorize the training data
-    (overfitting). Early stopping monitors the validation loss and halts
-    training when it has not improved for 'patience' consecutive epochs.
-    This gives us the model at its best generalization point.
-    """
+    """Stops training when validation loss hasn't improved for `patience` epochs."""
 
     def __init__(self, patience=7, min_delta=0.001):
         self.patience = patience
@@ -191,13 +167,10 @@ def train_model(
 
     model = model.to(device)
 
-    # Loss function: CrossEntropyLoss combines LogSoftmax + NLLLoss.
-    # It is the standard choice for multi-class (including binary) classification.
     criterion = nn.CrossEntropyLoss()
 
-    # Optimizer: AdamW (Adam with decoupled weight decay).
-    # Weight decay is L2 regularization that penalizes large weights,
-    # helping prevent overfitting. AdamW handles this more correctly than Adam.
+    # param_groups is set for stage-2 fine-tuning (differential LRs); otherwise
+    # train only the parameters left unfrozen by get_transfer_model.
     if param_groups:
         optimizer = optim.AdamW(param_groups, weight_decay=weight_decay)
     else:
@@ -207,8 +180,7 @@ def train_model(
             weight_decay=weight_decay
         )
 
-    # Learning rate scheduler: reduces LR when validation loss plateaus.
-    # factor=0.5 means LR is halved, patience=3 means wait 3 epochs before reducing.
+    # Halve the LR after 3 epochs without val-loss improvement.
     scheduler = optim.lr_scheduler.ReduceLROnPlateau(
         optimizer,
         mode="min",
@@ -296,14 +268,7 @@ def train_model(
 
 
 def plot_training_curves(history, save_path="results/training_curves.png", title="Training Curves"):
-    """
-    Plots training and validation loss/accuracy curves.
-
-    These curves are essential for diagnosing training issues:
-    - If train_loss decreases but val_loss increases: OVERFITTING
-    - If both losses are high and not decreasing: UNDERFITTING
-    - If both decrease together: GOOD generalization
-    """
+    """Plots train/val loss and accuracy curves side by side."""
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 5))
 
     epochs = range(1, len(history["train_loss"]) + 1)
