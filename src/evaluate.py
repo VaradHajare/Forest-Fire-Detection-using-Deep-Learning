@@ -327,7 +327,11 @@ def compare_models(results_dir="results", save_path="results/model_comparison.pn
     all_metrics = []
     for f in sorted(metrics_files):
         with open(f) as fh:
-            all_metrics.append(json.load(fh))
+            m = json.load(fh)
+        # Skip non per-model metrics files (e.g. hard_cases_metrics.json).
+        if "per_class" not in m:
+            continue
+        all_metrics.append(m)
 
     # Print comparison table
     print("\n" + "=" * 80)

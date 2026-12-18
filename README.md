@@ -41,16 +41,17 @@ The dataset contains 1,900 images perfectly balanced between two classes: `fire`
 
 ## Results
 
-Four models were trained and evaluated on the test set:
+Models were trained and evaluated on the test set:
 
 1.  **Baseline CNN**: A simple 3-block convolutional network trained from scratch. (Accuracy: 94.76%)
 2.  **Improved CNN**: A deeper 5-block convolutional network with Batch Normalization, trained from scratch. (Accuracy: 95.80%)
-3.  **ResNet18**: ImageNet-pretrained backbone used as a frozen feature extractor (only the classification head was trained). (Accuracy: 97.20%)
-4.  **MobileNetV2**: A lightweight ImageNet-pretrained backbone, likewise used as a frozen feature extractor. (Accuracy: 98.95%)
+3.  **ResNet18 (frozen)**: ImageNet-pretrained backbone used as a frozen feature extractor (only the classification head was trained). (Accuracy: 97.20%)
+4.  **ResNet18 (fine-tuned)**: The frozen model above, then a stage-2 pass that unfreezes the last residual block and trains it at a low learning rate. (Accuracy: 98.60%)
+5.  **MobileNetV2 (frozen)**: A lightweight ImageNet-pretrained backbone used as a frozen feature extractor. (Accuracy: 98.95%)
 
-Transfer learning reduced both false negatives and false positives, with MobileNetV2 achieving the highest accuracy. The Improved CNN also showed that architectural depth and regularization can substantially boost performance even when training entirely from scratch on a small dataset.
+Transfer learning reduced both false negatives and false positives. Stage-2 fine-tuning was worthwhile: it lifted ResNet18 from 97.2% to 98.6% and — more importantly for this task — raised its fire recall from 95.8% to 98.6% (fewer missed fires), giving it the best ROC-AUC of any model (0.9997). The Improved CNN also showed that architectural depth and regularization can substantially boost from-scratch performance on a small dataset.
 
-**A note on comparing these numbers:** the test set has only 286 images, so a 1–2 point accuracy gap is roughly 3–5 images — within sampling noise. The 95% confidence intervals (MobileNetV2 `[0.970, 0.996]`, ResNet18 `[0.946, 0.986]`) overlap substantially, meaning the two transfer-learning models are **not** statistically distinguishable on this test set. The meaningful, robust conclusion is that transfer learning clearly beats the from-scratch CNNs — not that any one backbone is definitively best.
+**A note on comparing these numbers:** the test set has only 286 images, so a 1–2 point accuracy gap is roughly 3–5 images — within sampling noise. The 95% confidence intervals of the three transfer-learning models (MobileNetV2 `[0.970, 0.996]`, fine-tuned ResNet18 `[0.965, 0.995]`, frozen ResNet18 `[0.946, 0.986]`) overlap substantially, so they are **not** statistically distinguishable on this test set. The robust conclusions are that transfer learning clearly beats the from-scratch CNNs, and that fine-tuning measurably improves fire recall — not that any one backbone is definitively best.
 
 ### Performance Comparison
 ![Model Comparison](results/model_comparison.png?v=2)

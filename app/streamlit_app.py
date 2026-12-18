@@ -76,27 +76,44 @@ def main():
     # Sidebar configuration
     st.sidebar.header("Settings")
 
-    MODEL_DESCRIPTIONS = {
-        "mobilenetv2": "MobileNetV2 (Transfer Learning | 99.0%)",
-        "resnet18": "ResNet18 (Transfer Learning | 97.2%)",
-        "improved": "Improved CNN (From Scratch | 95.8%)",
-        "baseline": "Baseline CNN (From Scratch | 94.8%)"
+    # Each UI option maps to a backbone architecture (for load_model / Grad-CAM),
+    # a checkpoint filename stem, a dropdown label, and a one-line blurb.
+    MODELS = {
+        "mobilenetv2": {
+            "arch": "mobilenetv2", "ckpt": "mobilenetv2_frozen",
+            "label": "MobileNetV2 (Frozen | 99.0%)",
+            "blurb": "Lightweight pretrained backbone used as a frozen feature extractor.",
+        },
+        "resnet18_finetuned": {
+            "arch": "resnet18", "ckpt": "resnet18_finetuned",
+            "label": "ResNet18 (Fine-tuned | 98.6%)",
+            "blurb": "Pretrained ResNet18 with its last block fine-tuned on fire images.",
+        },
+        "resnet18": {
+            "arch": "resnet18", "ckpt": "resnet18_frozen",
+            "label": "ResNet18 (Frozen | 97.2%)",
+            "blurb": "Deep pretrained backbone used as a frozen feature extractor.",
+        },
+        "improved": {
+            "arch": "improved", "ckpt": "improved_cnn",
+            "label": "Improved CNN (From Scratch | 95.8%)",
+            "blurb": "Deeper 5-block CNN with batch normalization, trained entirely from scratch.",
+        },
+        "baseline": {
+            "arch": "baseline", "ckpt": "baseline_cnn",
+            "label": "Baseline CNN (From Scratch | 94.8%)",
+            "blurb": "Simple 3-block CNN trained entirely from scratch.",
+        },
     }
-    
-    model_name = st.sidebar.selectbox(
-        "Model Architecture",
-        ["mobilenetv2", "resnet18", "improved", "baseline"],
-        index=0,
-        format_func=lambda x: MODEL_DESCRIPTIONS[x]
-    )
 
-    BLURBS = {
-        "mobilenetv2": "Lightweight pretrained backbone used as a frozen feature extractor.",
-        "resnet18": "Deep pretrained backbone used as a frozen feature extractor.",
-        "improved": "Deeper 5-block CNN with batch normalization, trained entirely from scratch.",
-        "baseline": "Simple 3-block CNN trained entirely from scratch."
-    }
-    st.sidebar.caption(BLURBS[model_name])
+    model_key = st.sidebar.selectbox(
+        "Model",
+        list(MODELS.keys()),
+        index=0,
+        format_func=lambda k: MODELS[k]["label"],
+    )
+    arch = MODELS[model_key]["arch"]
+    st.sidebar.caption(MODELS[model_key]["blurb"])
 
     models_dir = Path(__file__).parent.parent / "models"
     checkpoints = sorted(models_dir.glob("*.pth")) if models_dir.exists() else []
@@ -108,12 +125,11 @@ def main():
         )
         return
 
-    # Match the checkpoint based on model architecture
-    search_term = "baseline_cnn" if model_name == "baseline" else model_name
-    matching_checkpoints = [cp for cp in checkpoints if search_term in cp.name.lower()]
+    ckpt_stem = MODELS[model_key]["ckpt"]
+    matching_checkpoints = [cp for cp in checkpoints if ckpt_stem in cp.name.lower()]
 
     if not matching_checkpoints:
-        st.sidebar.error(f"No checkpoint found for {model_name}!")
+        st.sidebar.error(f"No checkpoint found for {MODELS[model_key]['label']}!")
         return
 
     checkpoint_path = str(matching_checkpoints[0])
@@ -131,7 +147,7 @@ def main():
     st.sidebar.info(f"Device: {device}")
 
     try:
-        model = load_cached_model(checkpoint_path, model_name, str(device))
+        model = load_cached_model(checkpoint_path, arch, str(device))
     except Exception as e:
         st.error(f"Error loading model: {e}")
         return
@@ -165,7 +181,7 @@ def main():
             if show_gradcam:
                 try:
                     rgb_img, heatmap, overlay, _ = generate_gradcam(
-                        model, str(temp_path), model_name, device, gradcam_method
+                        model, str(temp_path), arch, device, gradcam_method
                     )
                 except Exception as e:
                     st.warning(f"Could not generate Grad-CAM: {e}")
@@ -199,7 +215,7 @@ def main():
         # Additional info
         with st.expander("About this prediction"):
             st.markdown(f"""
-            - **Model**: {model_name}
+            - **Model**: {MODELS[model_key]["label"]}
             - **Checkpoint**: {Path(checkpoint_path).name}
             - **Device**: {device}
             - **Image size**: {image.size[0]} x {image.size[1]}
