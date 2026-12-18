@@ -1,0 +1,67 @@
+{
+  "n": 22,
+  "accuracy": 0.8636363636363636,
+  "accuracy_ci95": [
+    0.6666458812053,
+    0.9525108273576373
+  ],
+  "fire_recall": 0.9230769230769231,
+  "nofire_specificity": 0.7777777777777778,
+  "by_category": [
+    {
+      "true_label": "fire",
+      "category": "misclassified",
+      "n": 2,
+      "wrong": 0,
+      "accuracy": 1.0,
+      "mean_confidence_when_wrong": 0.0
+    },
+    {
+      "true_label": "fire",
+      "category": "model_disagreement",
+      "n": 11,
+      "wrong": 1,
+      "accuracy": 0.9090909090909091,
+      "mean_confidence_when_wrong": 0.8442369699478149
+    },
+    {
+      "true_label": "nofire",
+      "category": "misclassified",
+      "n": 3,
+      "wrong": 2,
+      "accuracy": 0.33333333333333337,
+      "mean_confidence_when_wrong": 0.9644570052623749
+    },
+    {
+      "true_label": "nofire",
+      "category": "model_disagreement",
+      "n": 6,
+      "wrong": 0,
+      "accuracy": 1.0,
+      "mean_confidence_when_wrong": 0.0
+    }
+  ],
+  "failures": [
+    {
+      "path": "data\\hard_cases\\fire\\model_disagreement\\test_fire_0367.jpg",
+      "true_label": "fire",
+      "category": "model_disagreement",
+      "pred_label": "nofire",
+      "confidence": 0.8442369699478149
+    },
+    {
+      "path": "data\\hard_cases\\nofire\\misclassified\\test_nofire_0062.jpg",
+      "true_label": "nofire",
+      "category": "misclassified",
+      "pred_label": "fire",
+      "confidence": 0.9618104696273804
+    },
+    {
+      "path": "data\\hard_cases\\nofire\\misclassified\\test_nofire_0474.jpg",
+      "true_label": "nofire",
+      "category": "misclassified",
+      "pred_label": "fire",
+      "confidence": 0.9671035408973694
+    }
+  ]
+}

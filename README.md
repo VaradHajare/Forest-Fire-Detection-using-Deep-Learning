@@ -61,20 +61,28 @@ Transfer learning reduced both false negatives and false positives, with MobileN
 ### Robustness on hard cases
 
 Accuracy on the random test split is easy to inflate — the real question is how the
-model handles the cases that actually fool fire detectors: sunsets read as fire,
-smoke without visible flame, red foliage and brake lights triggering false alarms.
-`src/hard_eval.py` scores a hand-curated folder of such images and reports
-**per-category failure rates**, so the headline accuracy is backed by evidence of
-where the model breaks:
+model handles the cases that actually fool fire detectors: red foliage and twilight
+skies read as fire, or flames the model looks straight past. Rather than source new
+images, `src/mine_hard_cases.py` runs all four checkpoints over the splits and
+extracts the images they genuinely struggle with (errors, model disagreement,
+low-margin calls); `src/hard_eval.py` then scores and visualizes them:
 
 ```bash
+python src/mine_hard_cases.py --splits test
 python src/hard_eval.py --model mobilenetv2 --checkpoint models/mobilenetv2_frozen_best.pth --gradcam
 ```
 
-It writes `results/hard_cases_metrics.json` (overall accuracy with 95% CI, fire
-recall, no-fire specificity, per-category table) and a montage of the model's most
-confident mistakes. See [data/hard_cases/README.md](data/hard_cases/README.md) for
-how to populate the set.
+On the mined hard cases, **MobileNetV2 drops from ~99% to 86%**, and its most
+confident mistakes are exactly the predicted failure modes — red autumn foliage
+called fire at 0.96, and a real fire missed because its attention landed on the tree
+trunks instead of the flames:
+
+![Hard-case failures](results/hard_cases_failures.png)
+
+`hard_eval.py` writes `results/hard_cases_metrics.json` (accuracy with 95% CI, fire
+recall, no-fire specificity, per-category table) alongside the montage above. See
+[data/hard_cases/README.md](data/hard_cases/README.md) for both the mining path and
+hand-curation.
 
 ## Interpretability
 

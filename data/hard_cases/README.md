@@ -5,11 +5,30 @@ little about the failures that matter in the real world. This folder holds a
 hand-curated set of *adversarial* images to measure those failure modes directly.
 
 Images here are gitignored (like the rest of `data/`); this README is the only
-tracked file. Populate the folders locally, then run:
+tracked file. There are two ways to populate it.
+
+### Option A — mine from the existing splits (no new images needed)
+
+Runs every checkpoint over the chosen split(s) and copies out the images the
+models actually struggle with (errors, model disagreement, low-margin calls):
 
 ```bash
-python src/hard_eval.py --model mobilenetv2 --checkpoint models/mobilenetv2_frozen_best.pth
-# add --gradcam to overlay attention maps on the failures
+python src/mine_hard_cases.py --splits test          # or: --splits test val train
+python src/hard_eval.py --model mobilenetv2 --checkpoint models/mobilenetv2_frozen_best.pth --gradcam
+```
+
+This is a *qualitative failure gallery* drawn from the same data used to report
+accuracy — it shows where the model wobbles, not how it generalizes to new data.
+On the mined test-set hard cases, MobileNetV2 falls from ~99% to ~86%, with its
+worst failures being red foliage and twilight glow read as fire.
+
+### Option B — hand-curate new adversarial images
+
+Drop your own images into the layout below, then run `hard_eval.py`. This is the
+stronger test (truly held-out), if you can source the images.
+
+```bash
+python src/hard_eval.py --model mobilenetv2 --checkpoint models/mobilenetv2_frozen_best.pth --gradcam
 ```
 
 ## Layout
