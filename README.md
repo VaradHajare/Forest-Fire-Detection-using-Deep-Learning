@@ -4,7 +4,7 @@
 ![Streamlit](https://img.shields.io/badge/Streamlit-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white)
 ![Python](https://img.shields.io/badge/python-3670A0?style=for-the-badge&logo=python&logoColor=ffdd54)
 
-<img width="1910" height="2355" alt="forest fire" src="https://github.com/user-attachments/assets/3e15c836-f14f-428c-b426-f603bcc597d1" />
+![Streamlit UI Screenshot](results/app_screenshot.png)
 
 This project is a binary image classification system that detects whether a forest or landscape image contains fire.
 
