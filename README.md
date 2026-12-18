@@ -58,6 +58,24 @@ Transfer learning reduced both false negatives and false positives, with MobileN
 ### Best Model: MobileNetV2
 ![MobileNetV2 Confusion Matrix](results/mobilenetv2_frozen_confusion_matrix.png)
 
+### Robustness on hard cases
+
+Accuracy on the random test split is easy to inflate — the real question is how the
+model handles the cases that actually fool fire detectors: sunsets read as fire,
+smoke without visible flame, red foliage and brake lights triggering false alarms.
+`src/hard_eval.py` scores a hand-curated folder of such images and reports
+**per-category failure rates**, so the headline accuracy is backed by evidence of
+where the model breaks:
+
+```bash
+python src/hard_eval.py --model mobilenetv2 --checkpoint models/mobilenetv2_frozen_best.pth --gradcam
+```
+
+It writes `results/hard_cases_metrics.json` (overall accuracy with 95% CI, fire
+recall, no-fire specificity, per-category table) and a montage of the model's most
+confident mistakes. See [data/hard_cases/README.md](data/hard_cases/README.md) for
+how to populate the set.
+
 ## Interpretability
 
 To ensure the models are learning the correct visual features, we implemented **Grad-CAM** and **EigenCAM**. These techniques visualize where the model is "looking" when making a decision. The generated heatmaps confirm that the models focus accurately on the flames and smoke plumes rather than background artifacts. EigenCAM, in particular, produces very sharp, class-agnostic structural bounding maps.

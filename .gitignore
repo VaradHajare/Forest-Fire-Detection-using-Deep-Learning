@@ -12,8 +12,12 @@ dist/
 build/
 
 # Data (raw downloads and split data are large, regenerate with dataset.py)
-data/
+data/*
 !data/.gitkeep
+# Track the hard-case guide, but not the images placed alongside it.
+!data/hard_cases
+data/hard_cases/*
+!data/hard_cases/README.md
 
 # Model checkpoints (large binary files)
 models/*.pth
