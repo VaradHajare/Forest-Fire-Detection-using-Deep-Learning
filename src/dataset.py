@@ -26,8 +26,11 @@ IMAGENET_STD = [0.229, 0.224, 0.225]
 def get_transforms(mode="train", image_size=224):
     """
     Transform pipeline for the given mode. Training gets random augmentation to
-    fight overfitting on the ~1900-image dataset; val/test are deterministic
-    (resize + center crop) for reproducible evaluation.
+    fight overfitting; val/test are deterministic for reproducible evaluation.
+
+    Both modes keep (almost) the full frame. A small or distant fire is often a
+    few pixels near the edge, and a center crop or aggressive random crop can cut
+    it out entirely - which at train time also teaches the model a wrong label.
 
     Args:
         mode: One of "train", "val", or "test"
@@ -37,9 +40,11 @@ def get_transforms(mode="train", image_size=224):
         torchvision.transforms.Compose pipeline
     """
     if mode == "train":
+        # Resize slightly larger, then crop: at most ~5% trimmed off each edge.
+        pad = image_size // 10
         return transforms.Compose([
-            transforms.Resize(256),
-            transforms.RandomResizedCrop(image_size, scale=(0.8, 1.0)),
+            transforms.Resize((image_size + pad, image_size + pad)),
+            transforms.RandomCrop(image_size),
 
             # Horizontal flip only: fire can appear on either side, but never upside down.
             transforms.RandomHorizontalFlip(p=0.5),
@@ -59,8 +64,7 @@ def get_transforms(mode="train", image_size=224):
         ])
     else:
         return transforms.Compose([
-            transforms.Resize(256),
-            transforms.CenterCrop(image_size),
+            transforms.Resize((image_size, image_size)),
             transforms.ToTensor(),
             transforms.Normalize(mean=IMAGENET_MEAN, std=IMAGENET_STD),
         ])
@@ -208,12 +212,15 @@ def get_dataloaders(data_dir, batch_size=32, num_workers=2, image_size=224):
     print(f"Dataset sizes - Train: {len(train_dataset)}, Val: {len(val_dataset)}, Test: {len(test_dataset)}")
 
     # shuffle train only; keep val/test order fixed for reproducible evaluation.
+    # persistent_workers avoids re-spawning worker processes every epoch, which is
+    # slow on Windows (each worker re-imports torch).
     train_loader = DataLoader(
         train_dataset,
         batch_size=batch_size,
         shuffle=True,
         num_workers=num_workers,
-        pin_memory=True
+        pin_memory=True,
+        persistent_workers=num_workers > 0,
     )
 
     val_loader = DataLoader(
@@ -221,7 +228,8 @@ def get_dataloaders(data_dir, batch_size=32, num_workers=2, image_size=224):
         batch_size=batch_size,
         shuffle=False,
         num_workers=num_workers,
-        pin_memory=True
+        pin_memory=True,
+        persistent_workers=num_workers > 0,
     )
 
     test_loader = DataLoader(
@@ -229,7 +237,8 @@ def get_dataloaders(data_dir, batch_size=32, num_workers=2, image_size=224):
         batch_size=batch_size,
         shuffle=False,
         num_workers=num_workers,
-        pin_memory=True
+        pin_memory=True,
+        persistent_workers=num_workers > 0,
     )
 
     return (train_loader, val_loader, test_loader), class_names

@@ -1,6 +1,16 @@
 """
-Training loop: per-epoch train/validate, ReduceLROnPlateau scheduling, early
+Training loop: per-epoch train/validate, warmup + cosine LR scheduling, early
 stopping, best-checkpoint saving, and JSON history logging.
+
+Recipe details that matter on a ~1900-image dataset:
+- Label smoothing on the training loss stops the model from driving logits to
+  extremes on the easy majority of images, which generalizes better and gives
+  less overconfident probabilities. Validation uses plain cross-entropy so the
+  checkpoint is selected on true (unsmoothed) loss.
+- Frozen backbone layers keep their BatchNorm layers in eval mode. Otherwise
+  model.train() silently overwrites the ImageNet running statistics with
+  augmented-batch statistics, so the "frozen" backbone is not actually frozen.
+- Mixed precision (AMP) on CUDA roughly halves memory and speeds up training.
 
 Transfer learning runs in two stages: (1) freeze the backbone and train only the
 new head at lr=1e-3; (2) optionally unfreeze the last block and continue at a
@@ -10,6 +20,8 @@ lower backbone lr (1e-4) than the head (1e-3) so pretrained features survive.
 import os
 import sys
 import json
+import math
+import random
 import time
 from pathlib import Path
 from datetime import datetime
@@ -17,6 +29,7 @@ from datetime import datetime
 import torch
 import torch.nn as nn
 import torch.optim as optim
+import numpy as np
 from tqdm import tqdm
 import matplotlib
 matplotlib.use("Agg")
@@ -26,10 +39,31 @@ import matplotlib.pyplot as plt
 sys.path.insert(0, str(Path(__file__).parent))
 
 from dataset import get_dataloaders
-from model import get_transfer_model, BaselineCNN, ImprovedCNN, unfreeze_layers, count_parameters
+from model import get_transfer_model, BaselineCNN, ImprovedCNN, unfreeze_layers, get_head, count_parameters
 
 
-def train_one_epoch(model, loader, criterion, optimizer, device):
+def set_seed(seed):
+    """Seeds python, numpy and torch so runs are reproducible."""
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed)
+
+
+def set_train_mode(model):
+    """
+    model.train(), except BatchNorm layers whose parameters are all frozen stay in
+    eval mode so their pretrained running statistics are left untouched.
+    """
+    model.train()
+    for module in model.modules():
+        if isinstance(module, nn.modules.batchnorm._BatchNorm):
+            params = list(module.parameters())
+            if params and not any(p.requires_grad for p in params):
+                module.eval()
+
+
+def train_one_epoch(model, loader, criterion, optimizer, device, scaler=None):
     """
     Trains the model for one epoch.
 
@@ -39,11 +73,12 @@ def train_one_epoch(model, loader, criterion, optimizer, device):
         criterion: Loss function
         optimizer: Optimizer (e.g., AdamW)
         device: torch.device (cuda or cpu)
+        scaler: Optional torch.amp.GradScaler; enables mixed precision when given
 
     Returns:
         tuple of (average_loss, accuracy) for this epoch
     """
-    model.train()
+    set_train_mode(model)
 
     running_loss = 0.0
     correct = 0
@@ -52,12 +87,18 @@ def train_one_epoch(model, loader, criterion, optimizer, device):
     for images, labels in tqdm(loader, desc="Training", leave=False):
         images, labels = images.to(device), labels.to(device)
 
-        outputs = model(images)
-        loss = criterion(outputs, labels)
+        with torch.autocast(device_type=device.type, enabled=scaler is not None):
+            outputs = model(images)
+            loss = criterion(outputs, labels)
 
         optimizer.zero_grad()
-        loss.backward()
-        optimizer.step()
+        if scaler is not None:
+            scaler.scale(loss).backward()
+            scaler.step(optimizer)
+            scaler.update()
+        else:
+            loss.backward()
+            optimizer.step()
 
         running_loss += loss.item() * images.size(0)
         _, predicted = torch.max(outputs, 1)
@@ -108,7 +149,7 @@ def validate(model, loader, criterion, device):
 class EarlyStopping:
     """Stops training when validation loss hasn't improved for `patience` epochs."""
 
-    def __init__(self, patience=7, min_delta=0.001):
+    def __init__(self, patience=10, min_delta=0.001):
         self.patience = patience
         self.min_delta = min_delta
         self.counter = 0
@@ -135,11 +176,14 @@ def train_model(
     num_epochs=25,
     learning_rate=1e-3,
     weight_decay=1e-4,
-    patience=7,
+    patience=10,
     save_dir="models",
     model_name="model",
     device=None,
     param_groups=None,
+    image_size=224,
+    label_smoothing=0.1,
+    warmup_epochs=2,
 ):
     """
     Full training loop with validation, scheduling, early stopping, and checkpointing.
@@ -157,6 +201,9 @@ def train_model(
         device: torch.device (auto-detected if None)
         param_groups: Optional list of parameter groups with different learning rates
                      for differential fine-tuning.
+        image_size: Input resolution; stored in the checkpoint so inference matches.
+        label_smoothing: Label smoothing for the training loss (0 disables it).
+        warmup_epochs: Epochs of linear LR warmup before the cosine decay.
 
     Returns:
         dict containing training history (losses, accuracies per epoch)
@@ -167,7 +214,9 @@ def train_model(
 
     model = model.to(device)
 
-    criterion = nn.CrossEntropyLoss()
+    criterion = nn.CrossEntropyLoss(label_smoothing=label_smoothing)
+    val_criterion = nn.CrossEntropyLoss()
+    scaler = torch.amp.GradScaler("cuda") if device.type == "cuda" else None
 
     # param_groups is set for stage-2 fine-tuning (differential LRs); otherwise
     # train only the parameters left unfrozen by get_transfer_model.
@@ -180,13 +229,15 @@ def train_model(
             weight_decay=weight_decay
         )
 
-    # Halve the LR after 3 epochs without val-loss improvement.
-    scheduler = optim.lr_scheduler.ReduceLROnPlateau(
-        optimizer,
-        mode="min",
-        factor=0.5,
-        patience=3
-    )
+    # Linear warmup (a fresh head's large early gradients would otherwise disturb
+    # pretrained weights), then cosine decay to ~0 by the final epoch.
+    def lr_factor(epoch):
+        if epoch < warmup_epochs:
+            return (epoch + 1) / (warmup_epochs + 1)
+        progress = (epoch - warmup_epochs) / max(1, num_epochs - warmup_epochs)
+        return 0.5 * (1 + math.cos(math.pi * progress))
+
+    scheduler = optim.lr_scheduler.LambdaLR(optimizer, lr_factor)
 
     early_stopping = EarlyStopping(patience=patience)
 
@@ -212,13 +263,12 @@ def train_model(
         print("-" * 50)
 
         # Training phase
-        train_loss, train_acc = train_one_epoch(model, train_loader, criterion, optimizer, device)
+        train_loss, train_acc = train_one_epoch(model, train_loader, criterion, optimizer, device, scaler)
 
         # Validation phase
-        val_loss, val_acc = validate(model, val_loader, criterion, device)
+        val_loss, val_acc = validate(model, val_loader, val_criterion, device)
 
-        # Update learning rate based on validation loss
-        scheduler.step(val_loss)
+        scheduler.step()
 
         # Log metrics
         history["train_loss"].append(train_loss)
@@ -241,6 +291,7 @@ def train_model(
                 "val_loss": val_loss,
                 "val_acc": val_acc,
                 "model_name": model_name,
+                "image_size": image_size,
             }
             torch.save(checkpoint, save_path / f"{model_name}_best.pth")
             print(f"  ** Saved best model (val_loss: {val_loss:.4f}, val_acc: {val_acc:.4f})")
@@ -316,14 +367,27 @@ def main():
                         help="Maximum number of training epochs")
     parser.add_argument("--lr", type=float, default=1e-3,
                         help="Learning rate")
-    parser.add_argument("--patience", type=int, default=7,
+    parser.add_argument("--patience", type=int, default=10,
                         help="Early stopping patience")
     parser.add_argument("--fine-tune", action="store_true",
-                        help="Fine-tune backbone (unfreeze last layer)")
+                        help="Fine-tune backbone (unfreeze the last --unfreeze-blocks stages)")
+    parser.add_argument("--unfreeze-blocks", type=int, default=2,
+                        help="Number of backbone stages to unfreeze when fine-tuning")
     parser.add_argument("--checkpoint", type=str, default=None,
                         help="Path to checkpoint to resume from (for fine-tuning)")
+    parser.add_argument("--image-size", type=int, default=224,
+                        help="Input resolution (higher keeps small/distant fires visible)")
+    parser.add_argument("--label-smoothing", type=float, default=0.1,
+                        help="Label smoothing for the training loss (0 disables)")
+    parser.add_argument("--num-workers", type=int, default=2,
+                        help="DataLoader worker processes per split (lower uses less RAM)")
+    parser.add_argument("--run-name", type=str, default=None,
+                        help="Override the checkpoint/results name (e.g. for experiments)")
+    parser.add_argument("--seed", type=int, default=42,
+                        help="Random seed for reproducibility")
 
     args = parser.parse_args()
+    set_seed(args.seed)
 
     # Setup device
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -334,7 +398,8 @@ def main():
     # Load data
     print("\nLoading data...")
     (train_loader, val_loader, test_loader), class_names = get_dataloaders(
-        args.data_dir, batch_size=args.batch_size
+        args.data_dir, batch_size=args.batch_size, image_size=args.image_size,
+        num_workers=args.num_workers,
     )
 
     # Create model
@@ -353,24 +418,25 @@ def main():
             model = get_transfer_model(args.model, num_classes=2, freeze_backbone=True)
             checkpoint = torch.load(args.checkpoint, map_location=device, weights_only=False)
             model.load_state_dict(checkpoint["model_state_dict"])
-            unfreeze_layers(model, name=args.model)
+            unfreeze_layers(model, name=args.model, num_blocks=args.unfreeze_blocks)
             model_name = f"{args.model}_finetuned"
 
-            # Use differential learning rates:
-            # Lower rate for backbone (pretrained), higher for head (new)
-            if args.model == "resnet18":
-                param_groups = [
-                    {"params": model.layer4.parameters(), "lr": args.lr * 0.1},
-                    {"params": model.fc.parameters(), "lr": args.lr},
-                ]
-            elif args.model == "mobilenetv2":
-                param_groups = [
-                    {"params": model.features[14:].parameters(), "lr": args.lr * 0.1},
-                    {"params": model.classifier.parameters(), "lr": args.lr},
-                ]
+            # Differential learning rates: the pretrained backbone moves 10x
+            # slower than the head so its ImageNet features are adapted, not erased.
+            head_params = list(get_head(model, args.model).parameters())
+            head_ids = {id(p) for p in head_params}
+            backbone_params = [p for p in model.parameters()
+                               if p.requires_grad and id(p) not in head_ids]
+            param_groups = [
+                {"params": backbone_params, "lr": args.lr * 0.1},
+                {"params": head_params, "lr": args.lr},
+            ]
         else:
             model = get_transfer_model(args.model, num_classes=2, freeze_backbone=True)
             model_name = f"{args.model}_frozen"
+
+    if args.run_name:
+        model_name = args.run_name
 
     trainable, total = count_parameters(model)
     print(f"Parameters: {trainable:,} trainable / {total:,} total")
@@ -387,6 +453,8 @@ def main():
         model_name=model_name,
         device=device,
         param_groups=param_groups,
+        image_size=args.image_size,
+        label_smoothing=args.label_smoothing,
     )
 
     # Plot curves

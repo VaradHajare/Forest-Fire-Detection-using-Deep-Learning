@@ -3,14 +3,14 @@ Classification Report: resnet18_finetuned
 
               precision    recall  f1-score   support
 
-        fire       0.99      0.99      0.99       143
-      nofire       0.99      0.99      0.99       143
+        fire       0.98      1.00      0.99       143
+      nofire       1.00      0.98      0.99       143
 
     accuracy                           0.99       286
    macro avg       0.99      0.99      0.99       286
 weighted avg       0.99      0.99      0.99       286
 
-Accuracy: 0.9930 (95% CI: 0.9749-0.9981, n=286)
+Accuracy: 0.9895 (95% CI: 0.9696-0.9964, n=286)
 ROC-AUC: 0.9999
 
 Note: For fire detection, recall on the 'fire' class is

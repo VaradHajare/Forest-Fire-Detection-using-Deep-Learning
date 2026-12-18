@@ -166,33 +166,67 @@ def get_transfer_model(name="resnet18", num_classes=2, freeze_backbone=True):
     return model
 
 
-def unfreeze_layers(model, name="resnet18", layer_name="layer4"):
+def unfreeze_layers(model, name="resnet18", num_blocks=2):
     """
-    Unfreezes the last backbone block for fine-tuning (layer4 for ResNet18,
-    features[14:] for MobileNetV2). Only the last block is unfrozen so its
-    task-specific features can adapt without overfitting the small dataset.
+    Unfreezes the last `num_blocks` backbone stages for fine-tuning. For ResNet18
+    a stage is a residual layer (1 -> layer4, 2 -> layer3 + layer4); for
+    MobileNetV2 it is a resolution stage (1 -> features[14:], 2 -> features[7:]).
+    Early stages hold generic edge/color detectors worth keeping frozen; later
+    stages hold the object-level features that benefit from adapting to fire.
     Pair this with a lower LR on the backbone than the head (see train.py).
 
     Args:
         model: The model to partially unfreeze
         name: Model architecture name
-        layer_name: Which layer to unfreeze (default "layer4" for ResNet18)
+        num_blocks: How many stages to unfreeze, counted from the top
     """
     if name == "resnet18":
-        target_layer = getattr(model, layer_name, None)
-        if target_layer is None:
-            raise ValueError(f"Layer '{layer_name}' not found in model")
-
-        for param in target_layer.parameters():
-            param.requires_grad = True
-
+        stages = [model.layer1, model.layer2, model.layer3, model.layer4]
     elif name == "mobilenetv2":
-        for param in model.features[14:].parameters():
+        # Stage boundaries where the spatial resolution halves.
+        bounds = [0, 2, 4, 7, 14, len(model.features)]
+        stages = [model.features[a:b] for a, b in zip(bounds[:-1], bounds[1:])]
+    else:
+        raise ValueError(f"Unknown model: {name}")
+
+    if not 1 <= num_blocks <= len(stages):
+        raise ValueError(f"num_blocks must be between 1 and {len(stages)}")
+
+    for stage in stages[-num_blocks:]:
+        for param in stage.parameters():
             param.requires_grad = True
 
-    print(f"Unfroze {layer_name} for fine-tuning")
+    print(f"Unfroze the last {num_blocks} backbone stage(s) for fine-tuning")
     trainable, total = count_parameters(model)
     print(f"Trainable parameters: {trainable:,} / {total:,} ({100*trainable/total:.1f}%)")
+
+
+def get_head(model, name="resnet18"):
+    """Returns the classification head module of a transfer model."""
+    return model.fc if name == "resnet18" else model.classifier
+
+
+def predict_proba(model, images, tta=True):
+    """
+    Class probabilities for a batch, optionally with test-time augmentation.
+
+    TTA averages the prediction on the image and its horizontal mirror. Fire can
+    appear on either side of a frame, so both views are equally valid and
+    averaging them smooths out decisions that hinge on one exact pixel layout.
+
+    Args:
+        model: Model in eval mode
+        images: Normalized batch [N, 3, H, W]
+        tta: Average over the horizontally flipped batch as well
+
+    Returns:
+        Tensor [N, num_classes] of probabilities
+    """
+    probs = torch.softmax(model(images), dim=1)
+    if tta:
+        flipped = torch.softmax(model(torch.flip(images, dims=[3])), dim=1)
+        probs = (probs + flipped) / 2
+    return probs
 
 
 def count_parameters(model):

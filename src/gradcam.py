@@ -21,7 +21,7 @@ from pytorch_grad_cam.utils.image import show_cam_on_image
 sys.path.insert(0, str(Path(__file__).parent))
 
 from dataset import get_transforms, IMAGENET_MEAN, IMAGENET_STD
-from model import get_transfer_model, BaselineCNN
+from model import get_transfer_model, BaselineCNN, predict_proba
 from predict import load_model, CLASS_NAMES
 
 
@@ -59,11 +59,13 @@ def generate_gradcam(model, image_path, model_name="resnet18", device="cpu", met
         prediction: (class_name, confidence)
     """
     # Load and preprocess
-    transform = get_transforms("test")
+    image_size = getattr(model, "image_size", 224)
+    transform = get_transforms("test", image_size)
     pil_image = Image.open(image_path).convert("RGB")
 
-    # Resize to match model input for overlay
-    pil_image = pil_image.resize((224, 224))
+    # Resize to match model input for overlay (the test transform is a plain
+    # full-frame resize, so the heatmap lines up pixel-for-pixel)
+    pil_image = pil_image.resize((image_size, image_size))
     rgb_image = np.array(pil_image) / 255.0  # Normalize to 0-1 for overlay
 
     input_tensor = transform(pil_image).unsqueeze(0).to(device)
@@ -86,8 +88,7 @@ def generate_gradcam(model, image_path, model_name="resnet18", device="cpu", met
 
     # Get prediction
     with torch.no_grad():
-        outputs = model(input_tensor)
-        probs = torch.softmax(outputs, dim=1)
+        probs = predict_proba(model, input_tensor)
         confidence, predicted = torch.max(probs, 1)
 
     prediction = (CLASS_NAMES[predicted.item()], confidence.item())

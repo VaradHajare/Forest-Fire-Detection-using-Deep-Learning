@@ -36,7 +36,7 @@ from sklearn.metrics import (
 sys.path.insert(0, str(Path(__file__).parent))
 
 from dataset import get_dataloaders, IMAGENET_MEAN, IMAGENET_STD
-from model import get_transfer_model, BaselineCNN, ImprovedCNN
+from model import get_transfer_model, BaselineCNN, ImprovedCNN, predict_proba
 
 
 def wilson_interval(correct, total, z=1.96):
@@ -80,9 +80,8 @@ def evaluate_model(model, test_loader, device):
         for images, labels in test_loader:
             images, labels = images.to(device), labels.to(device)
 
-            outputs = model(images)
-            probabilities = torch.softmax(outputs, dim=1)
-            _, predicted = torch.max(outputs, 1)
+            probabilities = predict_proba(model, images)
+            _, predicted = torch.max(probabilities, 1)
 
             all_labels.extend(labels.cpu().numpy())
             all_preds.extend(predicted.cpu().numpy())
@@ -250,8 +249,7 @@ def show_misclassified(model, test_loader, device, class_names, n=16, save_path=
         for images, labels in test_loader:
             images, labels = images.to(device), labels.to(device)
 
-            outputs = model(images)
-            probs = torch.softmax(outputs, dim=1)
+            probs = predict_proba(model, images)
             max_probs, predicted = torch.max(probs, 1)
 
             # Find misclassified samples
@@ -435,9 +433,6 @@ def main():
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
-    # Load data
-    (_, _, test_loader), class_names = get_dataloaders(args.data_dir, batch_size=args.batch_size)
-
     # Load model
     if args.model == "baseline":
         model = BaselineCNN(num_classes=2)
@@ -451,6 +446,11 @@ def main():
     model = model.to(device)
 
     model_name = checkpoint.get("model_name", args.model)
+
+    # Load data at the resolution the model was trained at
+    (_, _, test_loader), class_names = get_dataloaders(
+        args.data_dir, batch_size=args.batch_size, image_size=checkpoint.get("image_size", 224)
+    )
 
     # Evaluate
     print(f"\nEvaluating {model_name} on test set...")

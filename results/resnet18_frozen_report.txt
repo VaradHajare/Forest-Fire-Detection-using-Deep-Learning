@@ -3,15 +3,15 @@ Classification Report: resnet18_frozen
 
               precision    recall  f1-score   support
 
-        fire       0.98      0.99      0.98       143
-      nofire       0.99      0.98      0.98       143
+        fire       0.99      0.99      0.99       143
+      nofire       0.99      0.99      0.99       143
 
-    accuracy                           0.98       286
-   macro avg       0.98      0.98      0.98       286
-weighted avg       0.98      0.98      0.98       286
+    accuracy                           0.99       286
+   macro avg       0.99      0.99      0.99       286
+weighted avg       0.99      0.99      0.99       286
 
-Accuracy: 0.9825 (95% CI: 0.9597-0.9925, n=286)
-ROC-AUC: 0.9984
+Accuracy: 0.9860 (95% CI: 0.9646-0.9945, n=286)
+ROC-AUC: 0.9992
 
 Note: For fire detection, recall on the 'fire' class is
 especially important. A missed fire (false negative) is

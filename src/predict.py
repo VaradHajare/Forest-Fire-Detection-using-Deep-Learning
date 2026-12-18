@@ -15,7 +15,7 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).parent))
 
 from dataset import get_transforms
-from model import get_transfer_model, BaselineCNN, ImprovedCNN
+from model import get_transfer_model, BaselineCNN, ImprovedCNN, predict_proba
 
 
 CLASS_NAMES = ["fire", "nofire"]
@@ -43,6 +43,8 @@ def load_model(checkpoint_path, model_name="resnet18", num_classes=2, device="cp
 
     checkpoint = torch.load(checkpoint_path, map_location=device, weights_only=False)
     model.load_state_dict(checkpoint["model_state_dict"])
+    # Input resolution the model was trained at (older checkpoints predate the key).
+    model.image_size = checkpoint.get("image_size", 224)
     model = model.to(device)
     model.eval()
 
@@ -64,14 +66,13 @@ def predict_image(model, image_path, device="cpu"):
         probabilities: dict mapping class names to probabilities
     """
     # Load and preprocess image using the same transforms as evaluation
-    transform = get_transforms("test")
+    transform = get_transforms("test", getattr(model, "image_size", 224))
     image = Image.open(image_path).convert("RGB")
     input_tensor = transform(image).unsqueeze(0).to(device)  # Add batch dimension
 
-    # Run inference
+    # Run inference (averaged with the mirrored image; see model.predict_proba)
     with torch.no_grad():
-        outputs = model(input_tensor)
-        probs = torch.softmax(outputs, dim=1)
+        probs = predict_proba(model, input_tensor)
         confidence, predicted = torch.max(probs, 1)
 
     class_name = CLASS_NAMES[predicted.item()]
@@ -88,7 +89,7 @@ def main():
     parser = argparse.ArgumentParser(description="Predict fire in a single image")
     parser.add_argument("--image", type=str, required=True, help="Path to the image")
     parser.add_argument("--model", type=str, default="resnet18",
-                        choices=["baseline", "resnet18", "mobilenetv2"])
+                        choices=["baseline", "improved", "resnet18", "mobilenetv2"])
     parser.add_argument("--checkpoint", type=str, required=True, help="Path to model checkpoint")
 
     args = parser.parse_args()

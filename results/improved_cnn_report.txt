@@ -3,15 +3,15 @@ Classification Report: improved_cnn
 
               precision    recall  f1-score   support
 
-        fire       0.98      0.98      0.98       143
-      nofire       0.98      0.98      0.98       143
+        fire       0.99      0.97      0.98       143
+      nofire       0.97      0.99      0.98       143
 
     accuracy                           0.98       286
    macro avg       0.98      0.98      0.98       286
 weighted avg       0.98      0.98      0.98       286
 
 Accuracy: 0.9790 (95% CI: 0.9550-0.9904, n=286)
-ROC-AUC: 0.9971
+ROC-AUC: 0.9983
 
 Note: For fire detection, recall on the 'fire' class is
 especially important. A missed fire (false negative) is
