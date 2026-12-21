@@ -1,0 +1,113 @@
+{
+  "n_nofire": 143,
+  "models": {
+    "improved_cnn": {
+      "clean_nofire": {
+        "false_alarm_rate": 0.021,
+        "false_alarms": 3
+      },
+      "intense_sunlight_glare": {
+        "false_alarm_rate": 0.028,
+        "false_alarms": 4
+      },
+      "golden_sunset_cast": {
+        "false_alarm_rate": 0.2238,
+        "false_alarms": 32
+      },
+      "fog_haze": {
+        "false_alarm_rate": 0.021,
+        "false_alarms": 3
+      }
+    },
+    "baseline_cnn": {
+      "clean_nofire": {
+        "false_alarm_rate": 0.014,
+        "false_alarms": 2
+      },
+      "intense_sunlight_glare": {
+        "false_alarm_rate": 0.007,
+        "false_alarms": 1
+      },
+      "golden_sunset_cast": {
+        "false_alarm_rate": 0.2028,
+        "false_alarms": 29
+      },
+      "fog_haze": {
+        "false_alarm_rate": 0.014,
+        "false_alarms": 2
+      }
+    },
+    "resnet18_finetuned": {
+      "clean_nofire": {
+        "false_alarm_rate": 0.021,
+        "false_alarms": 3
+      },
+      "intense_sunlight_glare": {
+        "false_alarm_rate": 0.021,
+        "false_alarms": 3
+      },
+      "golden_sunset_cast": {
+        "false_alarm_rate": 0.0629,
+        "false_alarms": 9
+      },
+      "fog_haze": {
+        "false_alarm_rate": 0.021,
+        "false_alarms": 3
+      }
+    },
+    "mobilenetv2_frozen": {
+      "clean_nofire": {
+        "false_alarm_rate": 0.014,
+        "false_alarms": 2
+      },
+      "intense_sunlight_glare": {
+        "false_alarm_rate": 0.035,
+        "false_alarms": 5
+      },
+      "golden_sunset_cast": {
+        "false_alarm_rate": 0.1119,
+        "false_alarms": 16
+      },
+      "fog_haze": {
+        "false_alarm_rate": 0.014,
+        "false_alarms": 2
+      }
+    },
+    "resnet18_frozen": {
+      "clean_nofire": {
+        "false_alarm_rate": 0.014,
+        "false_alarms": 2
+      },
+      "intense_sunlight_glare": {
+        "false_alarm_rate": 0.035,
+        "false_alarms": 5
+      },
+      "golden_sunset_cast": {
+        "false_alarm_rate": 0.0839,
+        "false_alarms": 12
+      },
+      "fog_haze": {
+        "false_alarm_rate": 0.028,
+        "false_alarms": 4
+      }
+    },
+    "ensemble_custom_pretrained": {
+      "clean_nofire": {
+        "false_alarm_rate": 0.014,
+        "false_alarms": 2
+      },
+      "intense_sunlight_glare": {
+        "false_alarm_rate": 0.014,
+        "false_alarms": 2
+      },
+      "golden_sunset_cast": {
+        "false_alarm_rate": 0.0979,
+        "false_alarms": 14
+      },
+      "fog_haze": {
+        "false_alarm_rate": 0.021,
+        "false_alarms": 3
+      }
+    }
+  }
+}

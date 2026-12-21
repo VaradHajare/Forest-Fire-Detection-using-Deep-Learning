@@ -1,0 +1,50 @@
+{
+  "gpu_name": "NVIDIA GeForce RTX 3050 Laptop GPU",
+  "models": {
+    "improved_cnn": {
+      "arch": "improved",
+      "checkpoint_mb": 90.93,
+      "total_params": 7931200,
+      "cpu_median_ms": 110.77,
+      "cpu_p95_ms": 115.97,
+      "gpu_median_ms": 13.54,
+      "gpu_p95_ms": 15.87
+    },
+    "baseline_cnn": {
+      "arch": "baseline",
+      "checkpoint_mb": 23.36,
+      "total_params": 2032274,
+      "cpu_median_ms": 49.81,
+      "cpu_p95_ms": 58.95,
+      "gpu_median_ms": 5.2,
+      "gpu_p95_ms": 6.57
+    },
+    "resnet18_finetuned": {
+      "arch": "resnet18",
+      "checkpoint_mb": 42.72,
+      "total_params": 11177538,
+      "cpu_median_ms": 42.34,
+      "cpu_p95_ms": 45.34,
+      "gpu_median_ms": 4.67,
+      "gpu_p95_ms": 5.21
+    },
+    "mobilenetv2_frozen": {
+      "arch": "mobilenetv2",
+      "checkpoint_mb": 8.73,
+      "total_params": 2226434,
+      "cpu_median_ms": 25.9,
+      "cpu_p95_ms": 28.11,
+      "gpu_median_ms": 8.69,
+      "gpu_p95_ms": 11.54
+    },
+    "resnet18_frozen": {
+      "arch": "resnet18",
+      "checkpoint_mb": 42.72,
+      "total_params": 11177538,
+      "cpu_median_ms": 41.92,
+      "cpu_p95_ms": 45.21,
+      "gpu_median_ms": 5.04,
+      "gpu_p95_ms": 6.34
+    }
+  }
+}
