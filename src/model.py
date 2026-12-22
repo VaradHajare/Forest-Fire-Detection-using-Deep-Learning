@@ -328,9 +328,10 @@ def predict_proba(model, images, tta=True):
     Returns:
         Tensor [N, num_classes] of probabilities
     """
-    probs = torch.softmax(model(images), dim=1)
+    temp = float(getattr(model, "temperature", 1.0))
+    probs = torch.softmax(model(images) / temp, dim=1)
     if tta:
-        flipped = torch.softmax(model(torch.flip(images, dims=[3])), dim=1)
+        flipped = torch.softmax(model(torch.flip(images, dims=[3])) / temp, dim=1)
         probs = (probs + flipped) / 2
     return probs
 

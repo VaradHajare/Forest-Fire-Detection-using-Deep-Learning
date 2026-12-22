@@ -1,0 +1,80 @@
+{
+  "dataset_name": "Kaggle FIRE Dataset (phylake1337/fire-dataset)",
+  "n_total": 990,
+  "n_fire": 747,
+  "n_nofire": 243,
+  "models": {
+    "improved_cnn": {
+      "accuracy": 0.9646,
+      "accuracy_ci95": [
+        0.9512,
+        0.9745
+      ],
+      "roc_auc": 0.9889,
+      "fire_recall": 0.9759,
+      "nofire_specificity": 0.93,
+      "false_positives": 17,
+      "false_negatives": 18
+    },
+    "baseline_cnn": {
+      "accuracy": 0.9687,
+      "accuracy_ci95": [
+        0.9559,
+        0.9779
+      ],
+      "roc_auc": 0.9883,
+      "fire_recall": 0.9692,
+      "nofire_specificity": 0.9671,
+      "false_positives": 8,
+      "false_negatives": 23
+    },
+    "resnet18_finetuned": {
+      "accuracy": 0.9687,
+      "accuracy_ci95": [
+        0.9559,
+        0.9779
+      ],
+      "roc_auc": 0.9903,
+      "fire_recall": 0.988,
+      "nofire_specificity": 0.9095,
+      "false_positives": 22,
+      "false_negatives": 9
+    },
+    "mobilenetv2_frozen": {
+      "accuracy": 0.9495,
+      "accuracy_ci95": [
+        0.934,
+        0.9615
+      ],
+      "roc_auc": 0.9872,
+      "fire_recall": 0.9545,
+      "nofire_specificity": 0.9342,
+      "false_positives": 16,
+      "false_negatives": 34
+    },
+    "resnet18_frozen": {
+      "accuracy": 0.9556,
+      "accuracy_ci95": [
+        0.9409,
+        0.9667
+      ],
+      "roc_auc": 0.9817,
+      "fire_recall": 0.9665,
+      "nofire_specificity": 0.9218,
+      "false_positives": 19,
+      "false_negatives": 25
+    },
+    "ensemble_custom_pretrained": {
+      "accuracy": 0.9758,
+      "accuracy_ci95": [
+        0.9642,
+        0.9837
+      ],
+      "roc_auc": 0.9927,
+      "fire_recall": 0.9866,
+      "nofire_specificity": 0.9424,
+      "false_positives": 14,
+      "false_negatives": 10
+    }
+  }
+}

@@ -974,6 +974,26 @@ def render_models():
             "fine-tuned ResNet18 achieve the highest accuracy and fire recall."
         )
 
+    onnx_bench = load_json_result("onnx_benchmark.json")
+    if onnx_bench and onnx_bench.get("models"):
+        st.markdown("---")
+        st.markdown("#### Edge deployment: ONNX & INT8 quantization")
+        st.caption(
+            "Single-pass CPU inference latency, model size, and test-set accuracy parity "
+            "(without TTA) across PyTorch FP32, ONNX Runtime FP32, and dynamically quantized INT8."
+        )
+        o_rows = []
+        for ckpt_key, om in onnx_bench["models"].items():
+            o_rows.append({
+                "Model": CKPT_TO_DISPLAY.get(ckpt_key, ckpt_key),
+                "PyTorch CPU": f"{om['pytorch_cpu_ms']:.1f} ms",
+                "ONNX FP32": f"{om['onnx_fp32_cpu_ms']:.1f} ms ({om['onnx_fp32_mb']:.1f} MB)",
+                "ONNX INT8": f"{om['onnx_int8_cpu_ms']:.1f} ms ({om['onnx_int8_mb']:.1f} MB)",
+                "FP32 acc": f"{om['onnx_fp32_acc']:.2%}",
+                "INT8 acc": f"{om['onnx_int8_acc']:.2%}",
+            })
+        st.dataframe(o_rows, use_container_width=True, hide_index=True)
+
 
 # ---------------------------------------------------------------------------
 # Tab 3: Performance (Metrics, Calibration, OOD Lighting Stress Test)
@@ -1082,10 +1102,32 @@ def render_performance(model_key):
             })
         st.dataframe(s_rows, use_container_width=True, hide_index=True)
         st.caption(
-            "Baseline CNN (trained with RandomSunGlare) achieves the lowest false alarm rate under "
-            "intense sunlight glare (0.7%), while combining Improved CNN + ResNet18 fine-tuned in "
-            "Ensemble mode cuts sunset false alarms in half compared to the standalone custom CNNs."
+            "Symmetric sun-glare and white-balance augmentation train the custom CNNs to resist "
+            "both localized sunspots and global warm golden-hour color casts."
         )
+
+    # Zero-shot External OOD Dataset Evaluation
+    ood = load_json_result("ood_external_metrics.json")
+    if ood and ood.get("models"):
+        st.markdown("---")
+        st.markdown("#### Zero-shot external OOD benchmark")
+        st.caption(
+            f"Evaluated zero-shot (no fine-tuning) on {ood.get('dataset_name', 'an external dataset')} "
+            f"(n = {ood.get('n_total', '?')}: {ood.get('n_fire', '?')} fire, {ood.get('n_nofire', '?')} no-fire) "
+            "with perceptual-hash deduplication against DeepFire."
+        )
+        ood_rows = []
+        for ckpt_key, st_m in ood["models"].items():
+            ci = st_m.get("accuracy_ci95", [0, 0])
+            ood_rows.append({
+                "Model": CKPT_TO_DISPLAY.get(ckpt_key, ckpt_key),
+                "OOD Accuracy": f"{st_m['accuracy']:.2%}",
+                "95% CI": f"{ci[0]:.1%} to {ci[1]:.1%}",
+                "ROC-AUC": f"{st_m['roc_auc']:.4f}" if st_m.get("roc_auc") is not None else "N/A",
+                "Fire recall": f"{st_m['fire_recall']:.1%}",
+                "No-fire specificity": f"{st_m['nofire_specificity']:.1%}",
+            })
+        st.dataframe(ood_rows, use_container_width=True, hide_index=True)
 
 
 # ---------------------------------------------------------------------------

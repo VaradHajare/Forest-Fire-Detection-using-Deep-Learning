@@ -3,16 +3,16 @@
   "models": {
     "improved_cnn": {
       "clean_nofire": {
-        "false_alarm_rate": 0.021,
-        "false_alarms": 3
+        "false_alarm_rate": 0.014,
+        "false_alarms": 2
       },
       "intense_sunlight_glare": {
-        "false_alarm_rate": 0.028,
-        "false_alarms": 4
+        "false_alarm_rate": 0.014,
+        "false_alarms": 2
       },
       "golden_sunset_cast": {
-        "false_alarm_rate": 0.2238,
-        "false_alarms": 32
+        "false_alarm_rate": 0.035,
+        "false_alarms": 5
       },
       "fog_haze": {
         "false_alarm_rate": 0.021,
@@ -25,12 +25,12 @@
         "false_alarms": 2
       },
       "intense_sunlight_glare": {
-        "false_alarm_rate": 0.007,
-        "false_alarms": 1
+        "false_alarm_rate": 0.014,
+        "false_alarms": 2
       },
       "golden_sunset_cast": {
-        "false_alarm_rate": 0.2028,
-        "false_alarms": 29
+        "false_alarm_rate": 0.021,
+        "false_alarms": 3
       },
       "fog_haze": {
         "false_alarm_rate": 0.014,
@@ -101,12 +101,12 @@
         "false_alarms": 2
       },
       "golden_sunset_cast": {
-        "false_alarm_rate": 0.0979,
-        "false_alarms": 14
+        "false_alarm_rate": 0.028,
+        "false_alarms": 4
       },
       "fog_haze": {
-        "false_alarm_rate": 0.021,
-        "false_alarms": 3
+        "false_alarm_rate": 0.014,
+        "false_alarms": 2
       }
     }
   }

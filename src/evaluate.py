@@ -443,6 +443,7 @@ def main():
 
     checkpoint = torch.load(args.checkpoint, map_location=device, weights_only=False)
     model.load_state_dict(checkpoint["model_state_dict"])
+    model.temperature = float(checkpoint.get("temperature", 1.0))
     model = model.to(device)
 
     model_name = checkpoint.get("model_name", args.model)

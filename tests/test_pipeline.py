@@ -17,7 +17,8 @@ from PIL import Image
 ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from dataset import RandomSunGlare, get_transforms
+from dataset import RandomSunGlare, RandomWhiteBalance, get_transforms
+from export_checkpoints import strip_checkpoint
 from gradcam import generate_gradcam, get_target_layer
 from model import BaselineCNN, ImprovedCNN, count_parameters, predict_proba
 from train import apply_mixup_or_cutmix
@@ -72,10 +73,41 @@ def test_random_sun_glare_and_transforms():
     # Sun glare should brighten the image on average
     assert np.asarray(out).mean() > np.asarray(img).mean()
 
+    wb = RandomWhiteBalance(p=1.0)
+    out_wb = wb(img)
+    assert isinstance(out_wb, Image.Image)
+    assert out_wb.size == (224, 224)
+
     for mode in ("train", "val", "test"):
         t = get_transforms(mode, image_size=224)(img)
         assert t.shape == (3, 224, 224)
         assert torch.isfinite(t).all()
+
+
+def test_temperature_scaling_and_checkpoint_stripping(tmp_path):
+    model = BaselineCNN(num_classes=2).eval()
+    x = torch.randn(2, 3, 224, 224)
+    model.temperature = 1.0
+    p1 = predict_proba(model, x, tta=False)
+    model.temperature = 2.0
+    p2 = predict_proba(model, x, tta=False)
+    # Higher temperature softens probabilities toward uniform 0.5
+    assert torch.allclose(p2.sum(dim=1), torch.ones(2), atol=1e-5)
+    assert (p2.max(dim=1).values <= p1.max(dim=1).values + 1e-5).all()
+
+    src = tmp_path / "full.pth"
+    dst = tmp_path / "slim.pth"
+    torch.save({
+        "model_state_dict": model.state_dict(),
+        "optimizer_state_dict": {"dummy": torch.zeros(10000)},
+        "model_name": "baseline_cnn",
+        "temperature": 1.25,
+    }, src)
+    src_mb, dst_mb = strip_checkpoint(src, dst)
+    assert dst_mb < src_mb
+    loaded = torch.load(dst, map_location="cpu", weights_only=False)
+    assert "optimizer_state_dict" not in loaded
+    assert loaded["temperature"] == 1.25
 
 
 def test_mixup_or_cutmix():

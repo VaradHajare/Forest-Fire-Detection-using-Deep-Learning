@@ -23,6 +23,42 @@ IMAGENET_MEAN = [0.485, 0.456, 0.406]
 IMAGENET_STD = [0.229, 0.224, 0.225]
 
 
+class RandomWhiteBalance:
+    """
+    Applies a symmetric warm (golden-hour / sunset) or cool (dusk / overcast)
+    white-balance gain shift. Forces the model to ignore global orange/amber
+    lighting casts and focus on flame edges and smoke texture.
+    """
+
+    def __init__(self, p=0.40):
+        self.p = p
+
+    def __call__(self, img):
+        if random.random() >= self.p:
+            return img
+
+        arr = np.asarray(img, dtype=np.float32) / 255.0
+        shift = random.uniform(-0.8, 1.0)
+        if shift >= 0:
+            # Golden-hour / sunset warm shift
+            gains = np.array([
+                1.0 + 0.34 * shift,
+                1.0 + 0.05 * shift,
+                1.0 - 0.38 * shift,
+            ], dtype=np.float32)
+        else:
+            # Cool overcast / twilight blue shift
+            s = -shift
+            gains = np.array([
+                1.0 - 0.22 * s,
+                1.0 - 0.04 * s,
+                1.0 + 0.24 * s,
+            ], dtype=np.float32)
+
+        shifted = np.clip(arr * gains, 0.0, 1.0)
+        return Image.fromarray((shifted * 255.0).astype(np.uint8))
+
+
 class RandomSunGlare:
     """
     Overlays a smooth radial warm golden/white sun-glare gradient onto a training
@@ -89,8 +125,9 @@ def get_transforms(mode="train", image_size=224):
             transforms.RandomHorizontalFlip(p=0.5),
             transforms.RandomRotation(15),
 
-            # Symmetric sun-glare and lighting shifts reduce warm-sunlight false positives.
+            # Symmetric sun-glare, white-balance, and lighting shifts reduce sunlight/sunset false positives.
             RandomSunGlare(p=0.30),
+            RandomWhiteBalance(p=0.40),
             transforms.RandomAutocontrast(p=0.20),
             transforms.ColorJitter(
                 brightness=0.35,

@@ -43,8 +43,9 @@ def load_model(checkpoint_path, model_name="resnet18", num_classes=2, device="cp
 
     checkpoint = torch.load(checkpoint_path, map_location=device, weights_only=False)
     model.load_state_dict(checkpoint["model_state_dict"])
-    # Input resolution the model was trained at (older checkpoints predate the key).
+    # Input resolution and optional post-hoc calibration temperature
     model.image_size = checkpoint.get("image_size", 224)
+    model.temperature = float(checkpoint.get("temperature", 1.0))
     model = model.to(device)
     model.eval()
 

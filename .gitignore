@@ -19,10 +19,13 @@ data/*
 data/hard_cases/*
 !data/hard_cases/README.md
 
-# Model checkpoints (large binary files)
+# Model checkpoints & exported ONNX artifacts (large binary files)
 models/*.pth
 models/*.pt
 models/**/*.pth
+models/**/*.onnx
+models/onnx/
+models/release/
 models/.cache/
 
 # IDE

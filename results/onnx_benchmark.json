@@ -1,0 +1,45 @@
+{
+  "n_test": 286,
+  "models": {
+    "baseline_cnn": {
+      "pytorch_cpu_ms": 37.01,
+      "onnx_fp32_cpu_ms": 17.85,
+      "onnx_int8_cpu_ms": 19.44,
+      "speedup_vs_pytorch": 2.07,
+      "onnx_fp32_mb": 7.76,
+      "onnx_int8_mb": 2.01,
+      "onnx_fp32_acc": 0.979,
+      "onnx_int8_acc": 0.979
+    },
+    "improved_cnn": {
+      "pytorch_cpu_ms": 78.94,
+      "onnx_fp32_cpu_ms": 44.28,
+      "onnx_int8_cpu_ms": 44.87,
+      "speedup_vs_pytorch": 1.78,
+      "onnx_fp32_mb": 30.29,
+      "onnx_int8_mb": 7.73,
+      "onnx_fp32_acc": 0.9895,
+      "onnx_int8_acc": 0.9895
+    },
+    "mobilenetv2_frozen": {
+      "pytorch_cpu_ms": 15.63,
+      "onnx_fp32_cpu_ms": 3.01,
+      "onnx_int8_cpu_ms": 23.47,
+      "speedup_vs_pytorch": 5.19,
+      "onnx_fp32_mb": 8.47,
+      "onnx_int8_mb": 2.31,
+      "onnx_fp32_acc": 0.9895,
+      "onnx_int8_acc": 0.993
+    },
+    "resnet18_finetuned": {
+      "pytorch_cpu_ms": 23.58,
+      "onnx_fp32_cpu_ms": 10.56,
+      "onnx_int8_cpu_ms": 15.51,
+      "speedup_vs_pytorch": 2.23,
+      "onnx_fp32_mb": 42.63,
+      "onnx_int8_mb": 10.71,
+      "onnx_fp32_acc": 0.9895,
+      "onnx_int8_acc": 0.9895
+    }
+  }
+}
